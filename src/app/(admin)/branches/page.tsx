@@ -1,5 +1,5 @@
-import BranchWorkspace from "../../../components/admin-panel/branch/BranchWorkspace";
+import BranchManagement from "../../../components/admin-panel/branch/BranchManagement";
 
 export default function BranchesPage() {
-  return <BranchWorkspace initialStep={1} />;
+  return <BranchManagement initialStep={1} />;
 }
