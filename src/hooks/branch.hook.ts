@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   branchService,
   type CreateBranchInput,
-} from "@/services/branch.service"; // apne branch.service ka exact path check kar lena
+} from "@/services/branch.service";
 import { successMessage } from "@/components/common/ToastifyMessage";
 
 export const branchKeys = {
@@ -18,7 +18,7 @@ export const branchKeys = {
 export function useBranches() {
   return useQuery({
     queryKey: branchKeys.lists(),
-    queryFn: branchService.getAll,
+    queryFn: () => branchService.getAll(),
   });
 }
 
@@ -42,6 +42,10 @@ export function useCreateBranch() {
         queryKey: branchKeys.all,
         refetchType: "all",
       });
+      await queryClient.refetchQueries({
+        queryKey: branchKeys.lists(),
+        type: "all",
+      });
     },
   });
 }
@@ -57,11 +61,19 @@ export function useUpdateBranch() {
       branchId: string | number;
       payload: CreateBranchInput | FormData;
     }) => branchService.update(branchId, payload),
-    onSuccess: (_, variables) => {
+    onSuccess: async (_, variables) => {
       successMessage({ message: "Branch updated successfully" });
-      queryClient.invalidateQueries({ queryKey: branchKeys.all });
-      queryClient.invalidateQueries({
+      await queryClient.invalidateQueries({
+        queryKey: branchKeys.all,
+        refetchType: "all",
+      });
+      await queryClient.refetchQueries({
+        queryKey: branchKeys.lists(),
+        type: "all",
+      });
+      await queryClient.refetchQueries({
         queryKey: branchKeys.detail(variables.branchId),
+        type: "all",
       });
     },
   });
@@ -72,9 +84,16 @@ export function useDeleteBranch() {
 
   return useMutation({
     mutationFn: (branchId: string | number) => branchService.remove(branchId),
-    onSuccess: () => {
+    onSuccess: async () => {
       successMessage({ message: "Branch deleted successfully" });
-      queryClient.invalidateQueries({ queryKey: branchKeys.all });
+      await queryClient.invalidateQueries({
+        queryKey: branchKeys.all,
+        refetchType: "all",
+      });
+      await queryClient.refetchQueries({
+        queryKey: branchKeys.lists(),
+        type: "all",
+      });
     },
   });
 }

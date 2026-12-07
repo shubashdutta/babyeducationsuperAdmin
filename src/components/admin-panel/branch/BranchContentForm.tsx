@@ -10,12 +10,13 @@ import {
 } from "react";
 import TextArea from "@/components/common/TextArea";
 import { prepareBranchDescription } from "@/lib/description";
-import { useBranches, useCreateBranch } from "@/hooks/branch.hook";
-import type {
-  Branch,
-  BranchContentPayload,
-  BranchStatus,
-} from "./sampleBranchData";
+import {
+  useBranches,
+  useCreateBranch,
+  useUpdateBranch,
+} from "@/hooks/branch.hook";
+import type { ApiBranchItem } from "@/services/branch.service";
+import type { BranchContentPayload, BranchStatus } from "./sampleBranchData";
 
 interface BranchFormState {
   name: string;
@@ -28,7 +29,7 @@ interface BranchFormState {
 }
 
 interface BranchContentFormProps {
-  branch: Branch | null;
+  branch: ApiBranchItem | null;
 }
 
 interface ThumbnailPreview {
@@ -43,14 +44,14 @@ const cardClass =
 const fileInputClass =
   "block w-full text-sm text-(--text-secondary) file:mr-3 file:rounded-md file:border-0 file:bg-(--brand-primary) file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white";
 
-function getFormValues(branch: Branch | null): BranchFormState {
+function getFormValues(branch: ApiBranchItem | null): BranchFormState {
   return {
     name: branch?.name ?? "",
     address: branch?.address ?? "",
     phone: branch?.phone ?? "",
     email: branch?.email ?? "",
-    description: branch?.content.overview ?? "",
-    entity_status: branch?.status ?? "ACTIVE",
+    description: branch?.description ?? "",
+    entity_status: branch?.entity_status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
     is_head_office: branch?.is_head_office ?? false,
   };
 }
@@ -73,11 +74,6 @@ function logFormSubmission(
     }
   });
 
-  console.group("[BranchContentForm] Submit Payload");
-  console.log("branchPayload:", branchPayload);
-  console.log("thumbnail:", thumbnailFile ?? null);
-  console.log("images:", imageFiles);
-  console.table(entries);
   console.groupEnd();
 }
 
@@ -94,8 +90,11 @@ export default function BranchContentForm({ branch }: BranchContentFormProps) {
 
   const { mutateAsync: createBranch, isPending: isCreating } =
     useCreateBranch();
+  const { mutateAsync: updateBranch, isPending: isUpdating } =
+    useUpdateBranch();
 
   const { refetch } = useBranches();
+  const isSubmitting = isCreating || isUpdating;
 
   const releaseThumbnailPreview = useCallback(() => {
     if (thumbnailPreviewRef.current) {
@@ -191,12 +190,22 @@ export default function BranchContentForm({ branch }: BranchContentFormProps) {
 
     logFormSubmission(branchPayload, thumbnail?.file ?? null, images, formData);
 
-    await createBranch(formData);
-    if (!branch) {
+    try {
+      if (branch) {
+        await updateBranch({ branchId: branch.branch_id, payload: formData });
+      } else {
+        await createBranch(formData);
+      }
+
       await refetch();
-      setValues(getFormValues(null));
-      resetAllMedia();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+
+      if (!branch) {
+        setValues(getFormValues(null));
+        resetAllMedia();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    } catch (error) {
+      console.error("[BranchContentForm] Submit error:", error);
     }
   }
 
@@ -478,10 +487,10 @@ export default function BranchContentForm({ branch }: BranchContentFormProps) {
       <div className="order-5 flex justify-end border-t border-(--border-subtle) pt-4">
         <button
           type="submit"
-          disabled={isCreating}
+          disabled={isSubmitting}
           className="rounded-lg bg-(--brand-primary) px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-(--brand-primary)/30"
         >
-          {isCreating
+          {isSubmitting
             ? branch
               ? "Saving..."
               : "Creating..."
